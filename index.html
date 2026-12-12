@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>jsbi110 | 웹 &amp; 이미지 통합 검색엔진</title>
+  <!-- SVG 파비콘 -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2318181b'/%3E%3Cstop offset='100%25' stop-color='%2309090b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='28' cy='28' r='11' fill='none' stroke='%23fff' stroke-width='4.5'/%3E%3Cline x1='36' y1='36' x2='48' y2='48' stroke='%23fff' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans KR"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#fafafa',
+              100: '#f4f4f5',
+              200: '#e4e4e7',
+              400: '#a1a1aa',
+              500: '#71717a',
+              600: '#18181b',
+              700: '#09090b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .search-shadow {
+      box-shadow: 0 6px 24px -4px rgba(0, 0, 0, 0.08), 0 2px 8px -2px rgba(15, 23, 42, 0.05);
+    }
+    .dark .search-shadow {
+      box-shadow: 0 8px 28px -4px rgba(0, 0, 0, 0.65);
+    }
+    .fade-in {
+      animation: fadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .img-card:hover img {
+      transform: scale(1.04);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-zinc-900 selection:text-white dark:selection:bg-white dark:selection:text-zinc-950">
+
+  <!-- 상단 글로벌 헤더 (iframe 없이 단독 및 샌드박스 iframe 환경 모두 지원) -->
+  <header id="top-bar" class="w-full sticky top-0 z-40 transition-all duration-200 bg-slate-50/90 dark:bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <!-- 1) 홈 화면 상단 바 -->
+      <div id="home-header" class="flex items-center justify-between py-4">
+        <div class="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-white font-medium">
+            <span class="w-2 h-2 rounded-full bg-zinc-900 dark:bg-white animate-pulse"></span>
+            jsbi110 · 웹 &amp; 이미지 통합 검색엔진
+          </span>
+          <span class="hidden sm:inline text-slate-400 dark:text-slate-500">iframe 무사용 · 샌드박스 호환</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="theme-toggle-home" type="button" aria-label="테마 전환" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-zinc-900 dark:hover:border-white transition">
+            <!-- 해 아이콘 (다크모드일 때 표시) -->
+            <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <!-- 달 아이콘 (라이트모드일 때 표시) -->
+            <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2) 검색 결과 모드 상단 바 -->
+      <div id="results-header" class="hidden py-3.5 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
+          <!-- jsbi110 로고 -->
+          <div class="flex items-center justify-between">
+            <button id="logo-reset-btn" type="button" class="flex items-center gap-2.5 group focus:outline-none">
+              <span class="w-9 h-9 rounded-xl bg-zinc-900 dark:bg-white flex items-center justify-center text-white dark:text-zinc-950 shadow-sm group-hover:scale-105 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M21 21l-5.2-5.2M17 10.5A6.5 6.5 0 114 10.5a6.5 6.5 0 0113 0z"/></svg>
+              </span>
+              <span class="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                jsbi110
+              </span>
+            </button>
+            <button id="theme-toggle-mobile" type="button" aria-label="테마 전환" class="md:hidden p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200">
+              <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+              <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            </button>
+          </div>
+
+          <!-- 상단 검색 입력창 -->
+          <div class="relative flex-1 max-w-2xl">
+            <form id="header-search-form" class="relative flex items-center">
+              <input
+                id="header-search-input"
+                type="text"
+                autocomplete="off"
+                placeholder="웹사이트, 코드, 뉴스, 위키, 이미지 검색..."
+                class="w-full pl-4 pr-20 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-zinc-900 dark:focus:border-white focus:ring-2 focus:ring-zinc-900/20 dark:focus:ring-white/20 outline-none text-sm sm:text-base transition search-shadow"
+              />
+              <button id="header-clear-btn" type="button" aria-label="검색어 지우기" class="hidden absolute right-11 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+              <button type="submit" aria-label="검색 실행" class="absolute right-2 p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              </button>
+            </form>
+            <!-- 헤더 자동완성 드롭다운 -->
+            <div id="header-autocomplete" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden z-50"></div>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2 ml-auto">
+            <button id="theme-toggle-desktop" type="button" aria-label="테마 전환" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-zinc-900 dark:hover:border-white transition">
+              <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+              <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 카테고리 탭 네비게이션 (통합 검색 / 웹사이트 / 이미지) -->
+        <nav class="flex items-center gap-1.5 sm:gap-2 mt-3 overflow-x-auto no-scrollbar" aria-label="검색 탭">
+          <button data-tab="all" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">통합 검색</button>
+          <button data-tab="sites" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">웹사이트</button>
+          <button data-tab="images" class="tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">이미지</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="flex-1 flex flex-col">
+
+    <!-- 1. 초기 중앙 홈 뷰 -->
+    <section id="home-view" class="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 pb-16 pt-4">
+      <div class="w-full max-w-2xl flex flex-col items-center text-center fade-in">
+        <!-- jsbi110 브랜드 로고 -->
+        <div class="mb-7 flex flex-col items-center">
+          <div class="w-16 h-16 rounded-2xl bg-zinc-900 dark:bg-white flex items-center justify-center text-white dark:text-zinc-950 shadow-lg shadow-black/15 dark:shadow-white/10 mb-3">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M21 21l-5.2-5.2M17 10.5A6.5 6.5 0 114 10.5a6.5 6.5 0 0113 0z"/></svg>
+          </div>
+          <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+            jsbi110
+          </h1>
+          <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            한국·글로벌 웹사이트, 오픈소스 코드, 뉴스, 백과사전 및 이미지를 한 번에 검색하세요
+          </p>
+        </div>
+
+        <!-- 홈 메인 검색창 -->
+        <div class="relative w-full">
+          <form id="home-search-form" class="relative flex items-center">
+            <span class="absolute left-4 text-slate-400 pointer-events-none">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </span>
+            <input
+              id="home-search-input"
+              type="text"
+              autocomplete="off"
+              placeholder="검색어, 사이트(site:github.com), URL, 수식 또는 색상(#18181b) 입력..."
+              class="w-full pl-12 pr-28 py-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus:border-zinc-900 dark:focus:border-white focus:ring-4 focus:ring-zinc-900/15 dark:focus:ring-white/15 outline-none text-base sm:text-lg transition search-shadow"
+            />
+            <button id="home-clear-btn" type="button" aria-label="검색어 지우기" class="hidden absolute right-20 p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <button type="submit" class="absolute right-2.5 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 active:scale-[0.98] text-white dark:text-zinc-950 font-semibold text-sm transition shadow-sm">
+              검색
+            </button>
+          </form>
+          <!-- 홈 자동완성 드롭다운 -->
+          <div id="home-autocomplete" class="hidden text-left absolute left-0 right-0 top-full mt-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden z-50"></div>
+        </div>
+
+        <!-- 추천 검색어 칩 -->
+        <div class="mt-6 w-full">
+          <div id="quick-chips" class="flex flex-wrap items-center justify-center gap-2"></div>
+        </div>
+
+        <!-- 최근 검색 기록 -->
+        <div id="recent-history-box" class="hidden mt-8 w-full max-w-xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 text-left">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              최근 검색어
+            </span>
+            <button id="clear-history-btn" type="button" class="text-xs text-slate-400 hover:text-rose-500 transition">전체 삭제</button>
+          </div>
+          <div id="recent-history-list" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 검색 결과 뷰 -->
+    <section id="results-view" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5">
+      <!-- 외부 사이트 바로가기 바 (iframe 없이 새 탭으로 이동) -->
+      <div id="deeplink-bar" class="mb-5 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-2 shrink-0">
+          jsbi110 바로가기
+        </span>
+        <div id="external-engines-links" class="flex items-center gap-1.5"></div>
+      </div>
+
+      <!-- 검색 결과 수 및 출처 필터 -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200/80 dark:border-slate-800/80">
+        <p id="search-stats" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400"></p>
+        <div id="result-filter-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button data-filter="all" class="filter-chip px-3 py-1 rounded-full text-xs font-medium transition whitespace-nowrap">전체</button>
+          <button data-filter="web" class="filter-chip px-3 py-1 rounded-full text-xs font-medium transition whitespace-nowrap">웹사이트</button>
+          <button data-filter="dev" class="filter-chip px-3 py-1 rounded-full text-xs font-medium transition whitespace-nowrap">개발·코드</button>
+          <button data-filter="news" class="filter-chip px-3 py-1 rounded-full text-xs font-medium transition whitespace-nowrap">뉴스·커뮤니티</button>
+          <button data-filter="wiki" class="filter-chip px-3 py-1 rounded-full text-xs font-medium transition whitespace-nowrap">백과사전</button>
+        </div>
+      </div>
+
+      <!-- 로딩 스켈레톤 -->
+      <div id="loading-skeleton" class="hidden space-y-4 max-w-3xl">
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 animate-pulse space-y-3">
+          <div class="h-3.5 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
+          <div class="h-5 bg-slate-200 dark:bg-slate-800 rounded w-3/4"></div>
+          <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-full"></div>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 animate-pulse space-y-3">
+          <div class="h-3.5 bg-slate-200 dark:bg-slate-800 rounded w-1/3"></div>
+          <div class="h-5 bg-slate-200 dark:bg-slate-800 rounded w-2/3"></div>
+          <div class="h-4 bg-slate-200 dark:bg-slate-800 rounded w-5/6"></div>
+        </div>
+      </div>
+
+      <!-- 탭별 콘텐츠 컨테이너 -->
+      <div id="results-content-area" class="fade-in">
+        <!-- 1) '통합 검색' 탭 -->
+        <div id="tab-all-panel" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-8 space-y-4">
+            <div id="instant-answer-slot"></div>
+            <div id="inline-images-strip"></div>
+            <div id="web-results-list" class="space-y-3.5"></div>
+          </div>
+          <aside id="knowledge-panel-slot" class="lg:col-span-4 space-y-4"></aside>
+        </div>
+
+        <!-- 2) '웹사이트' 탭 -->
+        <div id="tab-sites-panel" class="hidden max-w-4xl space-y-3.5"></div>
+
+        <!-- 3) '이미지' 탭 -->
+        <div id="tab-images-panel" class="hidden"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 이미지 라이트박스 모달 (iframe 미사용) -->
+  <div id="image-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl fade-in">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2 min-w-0 pr-4">
+          <span id="modal-img-badge" class="px-2 py-0.5 rounded-md bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-white text-[11px] font-semibold shrink-0"></span>
+          <h3 id="modal-img-title" class="font-semibold text-sm sm:text-base truncate"></h3>
+        </div>
+        <button id="close-image-modal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="bg-slate-100 dark:bg-slate-950 flex items-center justify-center max-h-[62vh] overflow-hidden p-4">
+        <img id="modal-img-src" src="" alt="" class="max-h-[58vh] w-auto object-contain rounded-lg" />
+      </div>
+      <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900">
+        <div class="flex-1 min-w-0">
+          <p id="modal-img-desc" class="text-xs text-slate-600 dark:text-slate-300 line-clamp-1"></p>
+          <p id="modal-img-meta" class="text-[11px] text-slate-400 mt-0.5 truncate"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="modal-img-raw" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition">
+            원본 이미지
+          </a>
+          <a id="modal-img-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold transition">
+            출처 열기
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 하단 푸터 -->
+  <footer class="w-full border-t border-slate-200/80 dark:border-slate-800/80 py-4 px-4 sm:px-6 text-center text-xs text-slate-500 dark:text-slate-400">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>jsbi110 · 웹·개발·뉴스·위키·이미지 멀티소스 검색엔진</span>
+      <span>단축키 <kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">/</kbd> 검색창 포커스 · <kbd class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-[11px]">ESC</kbd> 닫기</span>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 샌드박스/iframe 환경 안전 스토리지 (SafeStorage)
+     * - iframe 내부의 sandbox 환경에서도 SecurityError 없이 완벽하게 동작합니다.
+     * ============================================================================
+     */
+    const SafeStorage = (() => {
+      const memoryFallback = {};
+      return {
+        get(key, defaultValue = null) {
+          try {
+            const raw = window.localStorage.getItem(key);
+            if (raw !== null) return JSON.parse(raw);
+          } catch (e) {}
+          try {
+            const rawSession = window.sessionStorage.getItem(key);
+            if (rawSession !== null) return JSON.parse(rawSession);
+          } catch (e) {}
+          return key in memoryFallback ? memoryFallback[key] : defaultValue;
+        },
+        set(key, value) {
+          memoryFallback[key] = value;
+          const serialized = JSON.stringify(value);
+          try { window.localStorage.setItem(key, serialized); } catch (e) {}
+          try { window.sessionStorage.setItem(key, serialized); } catch (e) {}
+        },
+        remove(key) {
+          delete memoryFallback[key];
+          try { window.localStorage.removeItem(key); } catch (e) {}
+          try { window.sessionStorage.removeItem(key); } catch (e) {}
+        }
+      };
+    })();
+
+    /**
+     * 안전 SVG 데이터 URL 이미지 폴백 생성기 (외부 깨진 이미지 방지)
+     */
+    function createFallbackImageSvg(label = "jsbi110") {
+      const safeLabel = String(label).slice(0, 18).replace(/[<>&"]/g, "");
+      const isDark = document.documentElement.classList.contains("dark");
+      const bgFill = isDark ? "#09090b" : "#f4f4f5";
+      const boxFill = isDark ? "#27272a" : "#18181b";
+      const strokeCol = "#ffffff";
+      const textMain = isDark ? "#ffffff" : "#18181b";
+      const textSub = isDark ? "#a1a1aa" : "#52525b";
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360"><rect width="480" height="360" fill="${bgFill}"/><rect x="208" y="116" width="64" height="64" rx="14" fill="${boxFill}"/><path d="M226 148h28M240 134v28" stroke="${strokeCol}" stroke-width="2.5" stroke-linecap="round"/><text x="240" y="212" text-anchor="middle" fill="${textMain}" font-family="sans-serif" font-size="16" font-weight="700">${safeLabel}</text><text x="240" y="236" text-anchor="middle" fill="${textSub}" font-family="sans-serif" font-size="12">jsbi110 Image Source</text></svg>`;
+      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    }
+
+    /**
+     * ============================================================================
+     * 2. 주요 한국 & 글로벌 웹사이트 디렉토리 (웹사이트 검색/추천/바로가기용)
+     * ============================================================================
+     */
+    const GLOBAL_WEB_DIRECTORY = [
+      { title: "NAVER (네이버)", url: "https://www.naver.com", searchTemplate: "https://search.naver.com/search.naver?query={q}", domain: "naver.com", sourceType: "web", badge: "한국 포털", keywords: ["네이버", "naver", "뉴스", "블로그", "카페", "지도", "쇼핑"], snippet: "대한민국 대표 포털 사이트로 뉴스, 블로그, 카페, 지식인, 쇼핑, 지도 등 다양한 웹 서비스를 제공합니다." },
+      { title: "Google (구글)", url: "https://www.google.com", searchTemplate: "https://www.google.com/search?q={q}", domain: "google.com", sourceType: "web", badge: "글로벌 웹", keywords: ["구글", "google", "검색", "웹", "번역", "지메일"], snippet: "전 세계 웹 문서, 학술 자료, 이미지 및 실시간 정보를 색인하는 글로벌 검색 엔진입니다." },
+      { title: "YouTube (유튜브)", url: "https://www.youtube.com", searchTemplate: "https://www.youtube.com/results?search_query={q}", domain: "youtube.com", sourceType: "web", badge: "동영상 플랫폼", keywords: ["유튜브", "youtube", "동영상", "영상", "음악", "쇼츠", "강의"], snippet: "다양한 크리에이터의 동영상, 강의, 음악, 라이브 스트리밍 및 쇼츠 콘텐츠를 제공하는 플랫폼입니다." },
+      { title: "GitHub (깃허브)", url: "https://github.com", searchTemplate: "https://github.com/search?q={q}", domain: "github.com", sourceType: "dev", badge: "코드·오픈소스", keywords: ["깃허브", "github", "git", "오픈소스", "코드", "저장소", "개발"], snippet: "전 세계 개발자들이 소스 코드를 호스팅하고 버전 관리(Git) 및 오픈소스 협업을 수행하는 플랫폼입니다." },
+      { title: "MDN Web Docs", url: "https://developer.mozilla.org", searchTemplate: "https://developer.mozilla.org/ko/search?q={q}", domain: "developer.mozilla.org", sourceType: "dev", badge: "웹 표준 문서", keywords: ["mdn", "html", "css", "javascript", "js", "웹표준", "dom", "api"], snippet: "HTML, CSS, JavaScript 및 최신 Web API에 대한 권위 있는 개발자 레퍼런스와 튜토리얼을 제공합니다." },
+      { title: "Stack Overflow", url: "https://stackoverflow.com", searchTemplate: "https://stackoverflow.com/search?q={q}", domain: "stackoverflow.com", sourceType: "dev", badge: "개발자 Q&A", keywords: ["스택오버플로우", "stackoverflow", "코딩", "에러", "오류", "프로그래밍"], snippet: "프로그래밍 질문과 답변을 공유하고 버그 해결 및 기술 토론을 진행하는 글로벌 개발자 커뮤니티입니다." },
+      { title: "Velog (벨로그)", url: "https://velog.io", searchTemplate: "https://velog.io/search?q={q}", domain: "velog.io", sourceType: "dev", badge: "개발 블로그", keywords: ["벨로그", "velog", "개발블로그", "프론트엔드", "백엔드", "리액트", "react"], snippet: "한국 개발자들이 마크다운 기반으로 기술 회고, 튜토리얼, 트러블슈팅 글을 작성하고 공유하는 블로그입니다." },
+      { title: "Tistory (티스토리)", url: "https://www.tistory.com", searchTemplate: "https://www.tistory.com/search?q={q}", domain: "tistory.com", sourceType: "web", badge: "블로그", keywords: ["티스토리", "tistory", "블로그", "리뷰", "정보", "it"], snippet: "개인 맞춤형 스킨과 도메인 연결을 지원하는 한국의 대표적인 오픈 블로그 서비스입니다." },
+      { title: "나무위키 (namu.wiki)", url: "https://namu.wiki", searchTemplate: "https://namu.wiki/Search?q={q}", domain: "namu.wiki", sourceType: "web", badge: "위키", keywords: ["나무위키", "namu", "위키", "게임", "애니", "시사", "용어"], snippet: "다양한 분야의 상식, 대중문화, 게임, 인물 및 시사 정보를 다루는 한국어 위키 사이트입니다." },
+      { title: "DEV Community", url: "https://dev.to", searchTemplate: "https://dev.to/search?q={q}", domain: "dev.to", sourceType: "dev", badge: "개발 아티클", keywords: ["dev", "dev.to", "개발자", "튜토리얼", "아티클", "오픈소스"], snippet: "소프트웨어 엔지니어들이 실무 경험, 아키텍처, 신규 프레임워크 가이드를 공유하는 커뮤니티입니다." },
+      { title: "Hacker News", url: "https://news.ycombinator.com", searchTemplate: "https://hn.algolia.com/?q={q}", domain: "news.ycombinator.com", sourceType: "news", badge: "테크 뉴스", keywords: ["hacker news", "hn", "스타트업", "테크", "ai", "뉴스"], snippet: "컴퓨터 과학과 스타트업, 기술 트렌드 관련 링크와 심층 토론이 이루어지는 뉴스 게시판입니다." },
+      { title: "Daum (다음)", url: "https://www.daum.net", searchTemplate: "https://search.daum.net/search?q={q}", domain: "daum.net", sourceType: "web", badge: "한국 포털", keywords: ["다음", "daum", "뉴스", "카페", "포털"], snippet: "뉴스, 다음카페, 메일 및 실시간 검색 서비스를 제공하는 한국의 포털 사이트입니다." }
+    ];
+
+    const QUICK_SUGGESTIONS = [
+      "우주 은하", "JavaScript", "site:github.com ai", "velog.io", "인공지능", "#18181b", "(256 * 16) + 512", "512gb"
+    ];
+
+    /**
+     * ============================================================================
+     * 3. 상태 및 DOM 참조 (3대 탭: all | sites | images)
+     * ============================================================================
+     */
+    const state = {
+      rawQuery: "",
+      cleanQuery: "",
+      siteFilter: null,
+      directUrl: null,
+      activeTab: "all",       // 'all' | 'sites' | 'images'
+      activeFilter: "all",    // 'all' | 'web' | 'dev' | 'news' | 'wiki'
+      history: SafeStorage.get("jsbi110_history_v2", []),
+      results: {
+        instant: null,
+        webItems: [],
+        wikiKnowledge: null,
+        images: []
+      }
+    };
+
+    const els = {
+      homeHeader: document.getElementById("home-header"),
+      resultsHeader: document.getElementById("results-header"),
+      homeView: document.getElementById("home-view"),
+      resultsView: document.getElementById("results-view"),
+      homeSearchForm: document.getElementById("home-search-form"),
+      homeSearchInput: document.getElementById("home-search-input"),
+      homeClearBtn: document.getElementById("home-clear-btn"),
+      homeAutocomplete: document.getElementById("home-autocomplete"),
+      headerSearchForm: document.getElementById("header-search-form"),
+      headerSearchInput: document.getElementById("header-search-input"),
+      headerClearBtn: document.getElementById("header-clear-btn"),
+      headerAutocomplete: document.getElementById("header-autocomplete"),
+      logoResetBtn: document.getElementById("logo-reset-btn"),
+      quickChips: document.getElementById("quick-chips"),
+      recentHistoryBox: document.getElementById("recent-history-box"),
+      recentHistoryList: document.getElementById("recent-history-list"),
+      clearHistoryBtn: document.getElementById("clear-history-btn"),
+      externalEnginesLinks: document.getElementById("external-engines-links"),
+      searchStats: document.getElementById("search-stats"),
+      loadingSkeleton: document.getElementById("loading-skeleton"),
+      resultsContentArea: document.getElementById("results-content-area"),
+      tabAllPanel: document.getElementById("tab-all-panel"),
+      tabSitesPanel: document.getElementById("tab-sites-panel"),
+      tabImagesPanel: document.getElementById("tab-images-panel"),
+      instantAnswerSlot: document.getElementById("instant-answer-slot"),
+      inlineImagesStrip: document.getElementById("inline-images-strip"),
+      webResultsList: document.getElementById("web-results-list"),
+      knowledgePanelSlot: document.getElementById("knowledge-panel-slot"),
+      imageModal: document.getElementById("image-modal"),
+      modalImgBadge: document.getElementById("modal-img-badge"),
+      modalImgTitle: document.getElementById("modal-img-title"),
+      modalImgSrc: document.getElementById("modal-img-src"),
+      modalImgDesc: document.getElementById("modal-img-desc"),
+      modalImgMeta: document.getElementById("modal-img-meta"),
+      modalImgRaw: document.getElementById("modal-img-raw"),
+      modalImgLink: document.getElementById("modal-img-link"),
+      closeImageModal: document.getElementById("close-image-modal")
+    };
+
+    /**
+     * ============================================================================
+     * 4. 텍스트/URL/연산자 파싱 및 보안 유틸리티
+     * ============================================================================
+     */
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function extractDomain(url) {
+      try {
+        const u = new URL(url);
+        return u.hostname.replace(/^www\./, "");
+      } catch (e) {
+        return url;
+      }
+    }
+
+    function highlightText(text, query) {
+      const safeText = escapeHTML(text);
+      if (!query || query.trim().length < 2) return safeText;
+      const tokens = query.trim().split(/\s+/).filter(t => t.length > 1).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      if (!tokens.length) return safeText;
+      const regex = new RegExp(`(${tokens.join('|')})`, 'gi');
+      return safeText.replace(regex, '<mark class="bg-zinc-200 dark:bg-zinc-800 text-zinc-950 dark:text-white px-0.5 rounded font-medium">$1</mark>');
+    }
+
+    function parseSearchQuery(raw) {
+      const trimmed = raw.trim();
+      let siteFilter = null;
+      let cleanQuery = trimmed;
+
+      const siteMatch = trimmed.match(/(?:^|\s)site:([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})(?:\s|$)/i);
+      if (siteMatch) {
+        siteFilter = siteMatch[1].toLowerCase().replace(/^www\./, "");
+        cleanQuery = trimmed.replace(siteMatch[0], " ").trim();
+      }
+
+      let directUrl = null;
+      if (!siteFilter && !/\s/.test(trimmed)) {
+        if (/^https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/i.test(trimmed)) {
+          directUrl = trimmed;
+        } else if (/^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+(\/[^\s]*)?$/i.test(trimmed) && !/^\d+\.\d+$/.test(trimmed)) {
+          directUrl = "https://" + trimmed;
+        }
+      }
+
+      return {
+        rawQuery: trimmed,
+        cleanQuery: cleanQuery || siteFilter || trimmed,
+        siteFilter,
+        directUrl
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 5. 내장 즉답 엔진 (계산기, 단위 변환, 색상 코드 변환, 실시간 시각)
+     * ============================================================================
+     */
+    function evaluateInstantAnswer(rawQuery) {
+      const q = rawQuery.trim();
+
+      const hexMatch = q.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+      if (hexMatch) {
+        let hex = hexMatch[1];
+        if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+        const fullHex = "#" + hex.toUpperCase();
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        return {
+          type: "color",
+          badge: "색상 코드 변환",
+          title: `${fullHex} · rgb(${r}, ${g}, ${b})`,
+          subtitle: `16진수 HEX와 RGB 채널 값입니다.`,
+          value: fullHex,
+          colorHex: fullHex
+        };
+      }
+
+      if (/^[0-9+\-*/().%\s]+$/.test(q) && /[+\-*/%]/.test(q) && /\d/.test(q)) {
+        const result = safeCalculateMath(q);
+        if (typeof result === "number" && Number.isFinite(result)) {
+          const formatted = Number.isInteger(result)
+            ? result.toLocaleString("ko-KR")
+            : Number(result.toFixed(8)).toLocaleString("ko-KR", { maximumFractionDigits: 8 });
+          return {
+            type: "calculator",
+            badge: "즉시 계산기",
+            title: `${q} = ${formatted}`,
+            subtitle: "jsbi110 수식 계산 결과",
+            value: formatted
+          };
+        }
+      }
+
+      if (/^(현재\s*시간|지금\s*몇\s*시|오늘\s*날짜|날짜|시간|time|date)$/i.test(q)) {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+        const timeStr = now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        return {
+          type: "datetime",
+          badge: "실시간 시계",
+          title: `${dateStr} ${timeStr}`,
+          subtitle: `로컬 표준시 기준`,
+          value: timeStr
+        };
+      }
+
+      const unitMatch = q.match(/^(\d+(?:\.\d+)?)\s*(km|m|cm|mm|kg|g|lb|c|f|섭씨|화씨|gb|mb|tb)$/i);
+      if (unitMatch) {
+        const val = parseFloat(unitMatch[1]);
+        const unit = unitMatch[2].toLowerCase();
+        let converted = "";
+        if (unit === "km") converted = `${(val * 1000).toLocaleString()} m · ${(val * 0.621371).toFixed(2)} mi`;
+        else if (unit === "m") converted = `${(val * 100).toLocaleString()} cm · ${(val / 1000).toLocaleString()} km`;
+        else if (unit === "cm") converted = `${(val * 10).toLocaleString()} mm · ${(val / 2.54).toFixed(2)} in`;
+        else if (unit === "kg") converted = `${(val * 1000).toLocaleString()} g · ${(val * 2.20462).toFixed(2)} lb`;
+        else if (unit === "lb") converted = `${(val * 0.453592).toFixed(2)} kg`;
+        else if (unit === "c" || unit === "섭씨") converted = `${(val * 9/5 + 32).toFixed(1)} °F`;
+        else if (unit === "f" || unit === "화씨") converted = `${((val - 32) * 5/9).toFixed(1)} °C`;
+        else if (unit === "gb") converted = `${(val * 1024).toLocaleString()} MB · ${(val / 1024).toFixed(3)} TB`;
+        else if (unit === "mb") converted = `${(val * 1024).toLocaleString()} KB · ${(val / 1024).toFixed(3)} GB`;
+        else if (unit === "tb") converted = `${(val * 1024).toLocaleString()} GB`;
+
+        if (converted) {
+          return {
+            type: "unit",
+            badge: "단위 변환",
+            title: `${val} ${unitMatch[2]} → ${converted}`,
+            subtitle: "실시간 단위 환산",
+            value: converted
+          };
+        }
+      }
+
+      return null;
+    }
+
+    function safeCalculateMath(expr) {
+      const tokens = expr.replace(/\s+/g, "").match(/(\d+\.?\d*|\.\d+|[+\-*/()%])/g);
+      if (!tokens) return NaN;
+      let pos = 0;
+
+      function parseExpression() {
+        let left = parseTerm();
+        while (pos < tokens.length && (tokens[pos] === "+" || tokens[pos] === "-")) {
+          const op = tokens[pos++];
+          const right = parseTerm();
+          left = op === "+" ? left + right : left - right;
+        }
+        return left;
+      }
+
+      function parseTerm() {
+        let left = parseFactor();
+        while (pos < tokens.length && (tokens[pos] === "*" || tokens[pos] === "/" || tokens[pos] === "%")) {
+          const op = tokens[pos++];
+          const right = parseFactor();
+          if (op === "*") left *= right;
+          else if (op === "/") left = right === 0 ? NaN : left / right;
+          else left %= right;
+        }
+        return left;
+      }
+
+      function parseFactor() {
+        if (tokens[pos] === "+") { pos++; return parseFactor(); }
+        if (tokens[pos] === "-") { pos++; return -parseFactor(); }
+        if (tokens[pos] === "(") {
+          pos++;
+          const val = parseExpression();
+          if (tokens[pos] === ")") pos++;
+          return val;
+        }
+        return parseFloat(tokens[pos++]);
+      }
+
+      const res = parseExpression();
+      return pos === tokens.length ? res : NaN;
+    }
+
+    /**
+     * ============================================================================
+     * 6. 다중 공개 웹 & 이미지 API 병렬 수집기 (Promise.allSettled)
+     * ============================================================================
+     */
+
+    // A. DuckDuckGo Instant Answer API
+    async function searchDuckDuckGoWeb(query) {
+      const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      const items = [];
+
+      if (data.AbstractURL && data.AbstractText) {
+        items.push({
+          title: data.Heading || query,
+          url: data.AbstractURL,
+          domain: extractDomain(data.AbstractURL),
+          snippet: data.AbstractText,
+          sourceType: "web",
+          badge: data.AbstractSource || "DuckDuckGo Web",
+          rankScore: 92
+        });
+      }
+
+      if (Array.isArray(data.Results)) {
+        data.Results.forEach(r => {
+          if (r.FirstURL && r.Text) {
+            items.push({
+              title: r.Text.split(" - ")[0] || r.Text,
+              url: r.FirstURL,
+              domain: extractDomain(r.FirstURL),
+              snippet: r.Text,
+              sourceType: "web",
+              badge: "공식 웹사이트",
+              rankScore: 96
+            });
+          }
+        });
+      }
+
+      if (Array.isArray(data.RelatedTopics)) {
+        data.RelatedTopics.slice(0, 5).forEach(topic => {
+          if (topic.FirstURL && topic.Text) {
+            items.push({
+              title: topic.Text.split(" - ")[0].slice(0, 90),
+              url: topic.FirstURL,
+              domain: extractDomain(topic.FirstURL),
+              snippet: topic.Text,
+              sourceType: "web",
+              badge: "DuckDuckGo 토픽",
+              rankScore: 76
+            });
+          }
+        });
+      }
+
+      return items;
+    }
+
+    // B. GitHub Repositories API (api.github.com/search/repositories)
+    async function searchGitHubWeb(query) {
+      const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&per_page=6&sort=stars`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (!Array.isArray(data.items)) return [];
+
+      return data.items.map(repo => ({
+        title: `${repo.full_name}${repo.description ? ` — ${repo.description.slice(0, 65)}` : ""}`,
+        url: repo.html_url,
+        domain: "github.com",
+        snippet: `${repo.description || "GitHub 오픈소스 저장소입니다."} · ★ ${repo.stargazers_count.toLocaleString()} · 언어: ${repo.language || "다중"}`,
+        sourceType: "dev",
+        badge: "GitHub",
+        rankScore: 89
+      }));
+    }
+
+    // C. DEV Community API (dev.to/api/articles?per_page=10)
+    async function searchDevToWeb(query) {
+      const firstTag = encodeURIComponent(query.trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, ""));
+      const url = `https://dev.to/api/articles?per_page=10&tag=${firstTag}`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const articles = await res.json();
+      if (!Array.isArray(articles) || !articles.length) {
+        const fallbackRes = await fetch("https://dev.to/api/articles?per_page=10");
+        if (!fallbackRes.ok) return [];
+        const fallbackList = await fallbackRes.json();
+        if (!Array.isArray(fallbackList)) return [];
+        const qLower = query.toLowerCase();
+        const filtered = fallbackList.filter(a =>
+          (a.title && a.title.toLowerCase().includes(qLower)) ||
+          (a.description && a.description.toLowerCase().includes(qLower))
+        );
+        return (filtered.length ? filtered : fallbackList.slice(0, 4)).map(a => ({
+          title: a.title,
+          url: a.url,
+          domain: "dev.to",
+          snippet: `${a.description || "DEV 커뮤니티 기술 아티클입니다."} · 작성자: ${a.user && a.user.name ? a.user.name : "DEV Author"} · ♥ ${a.positive_reactions_count || 0}`,
+          sourceType: "dev",
+          badge: "DEV.to",
+          rankScore: 83
+        }));
+      }
+
+      return articles.slice(0, 6).map(a => ({
+        title: a.title,
+        url: a.url,
+        domain: "dev.to",
+        snippet: `${a.description || "DEV 커뮤니티 기술 아티클입니다."} · 작성자: ${a.user && a.user.name ? a.user.name : "DEV Author"} · ♥ ${a.positive_reactions_count || 0}`,
+        sourceType: "dev",
+        badge: "DEV.to",
+        rankScore: 85
+      }));
+    }
+
+    // D. Hacker News Algolia API (hn.algolia.com/api/v1/search)
+    async function searchHackerNewsWeb(query) {
+      const url = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=6`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (!data.hits) return [];
+
+      return data.hits.map(hit => {
+        const targetUrl = hit.url || `https://news.ycombinator.com/item?id=${hit.objectID}`;
+        const domain = extractDomain(targetUrl);
+        return {
+          title: hit.title || "Hacker News 스토리",
+          url: targetUrl,
+          domain,
+          snippet: `Hacker News · 포인트 ${hit.points || 0} · 댓글 ${hit.num_comments || 0}개 · 출처 도메인: ${domain}`,
+          sourceType: "news",
+          badge: "Hacker News",
+          rankScore: 84
+        };
+      });
+    }
+
+    // E. Korean & English Wikipedia API (웹 검색 결과 중 일부로 병합)
+    async function searchWikipediaWeb(query, lang = "ko") {
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=2&prop=extracts|pageimages|info&exintro&explaintext&exchars=220&inprop=url&pithumbsize=320&format=json&origin=*`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (!data.query || !data.query.pages) return [];
+
+      return Object.values(data.query.pages)
+        .sort((a, b) => (a.index || 0) - (b.index || 0))
+        .map((p, idx) => ({
+          title: p.title,
+          url: p.fullurl || `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title)}`,
+          domain: `${lang}.wikipedia.org`,
+          snippet: p.extract || "위키백과 문서입니다.",
+          thumbnail: p.thumbnail ? p.thumbnail.source : null,
+          sourceType: "wiki",
+          badge: lang === "ko" ? "위키백과 (KO)" : "Wikipedia (EN)",
+          rankScore: idx === 0 ? 78 : 65
+        }));
+    }
+
+    // F. 한국 & 글로벌 웹사이트 디렉토리 매칭 + 키워드 기반 사이트 직행 카드
+    function searchDirectorySites(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      const tokens = q.split(/\s+/);
+
+      const matched = GLOBAL_WEB_DIRECTORY
+        .map(item => {
+          let score = 0;
+          tokens.forEach(tok => {
+            if (item.domain.includes(tok)) score += 32;
+            if (item.title.toLowerCase().includes(tok)) score += 18;
+            if (item.keywords.some(k => k.toLowerCase() === tok)) score += 22;
+            else if (item.keywords.some(k => k.toLowerCase().includes(tok))) score += 10;
+            if (item.snippet.toLowerCase().includes(tok)) score += 4;
+          });
+          return {
+            title: `${item.title} — '${query.trim()}' 검색`,
+            url: item.searchTemplate ? item.searchTemplate.replace("{q}", encodeURIComponent(query.trim())) : item.url,
+            domain: item.domain,
+            snippet: `${item.snippet} (${item.domain}에서 '${query.trim()}' 바로 검색)`,
+            sourceType: item.sourceType,
+            badge: item.badge,
+            rankScore: 78 + score,
+            _matchScore: score
+          };
+        })
+        .filter(item => item._matchScore > 0)
+        .sort((a, b) => b._matchScore - a._matchScore);
+
+      const encoded = encodeURIComponent(query.trim());
+      const defaultSites = [
+        {
+          title: `NAVER 웹·블로그·뉴스에서 '${query.trim()}' 검색`,
+          url: `https://search.naver.com/search.naver?query=${encoded}`,
+          domain: "search.naver.com",
+          snippet: `한국 포털 NAVER에서 '${query.trim()}' 관련 통합검색, 뉴스, 블로그 및 카페 결과를 확인합니다.`,
+          sourceType: "web",
+          badge: "한국 웹",
+          rankScore: 82
+        },
+        {
+          title: `Google 글로벌 웹에서 '${query.trim()}' 검색`,
+          url: `https://www.google.com/search?q=${encoded}`,
+          domain: "google.com",
+          snippet: `Google 검색 엔진을 통해 전 세계 웹사이트와 문서에서 '${query.trim()}' 결과를 확인합니다.`,
+          sourceType: "web",
+          badge: "글로벌 웹",
+          rankScore: 81
+        },
+        {
+          title: `YouTube에서 '${query.trim()}' 영상 검색`,
+          url: `https://www.youtube.com/results?search_query=${encoded}`,
+          domain: "youtube.com",
+          snippet: `YouTube에서 '${query.trim()}' 관련 동영상, 강의 및 크리에이터 채널을 검색합니다.`,
+          sourceType: "web",
+          badge: "동영상",
+          rankScore: 79
+        }
+      ];
+
+      return [...matched, ...defaultSites];
+    }
+
+    // G. Openverse API (api.openverse.org/v1/images/)
+    async function searchOpenverseImages(query, pageSize = 18) {
+      const url = `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=${pageSize}`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (!Array.isArray(data.results)) return [];
+
+      return data.results
+        .filter(item => item.thumbnail || item.url)
+        .map(item => ({
+          title: item.title || `${query} 이미지`,
+          thumbUrl: item.thumbnail || item.url,
+          fullUrl: item.url || item.thumbnail,
+          fallbackUrl: createFallbackImageSvg(item.source || "Openverse"),
+          sourcePageUrl: item.foreign_landing_url || item.url,
+          creator: item.creator || "Openverse Creator",
+          sourceName: item.source || "Openverse",
+          license: item.license ? item.license.toUpperCase() : "OPEN",
+          description: `${item.creator ? `작가: ${item.creator} · ` : ""}출처: ${item.source || "Openverse"} · 라이선스: ${(item.license || "Open").toUpperCase()}`
+        }));
+    }
+
+    // H. Wikimedia Commons API (generator=images/search)
+    async function searchWikimediaImages(query, limit = 14) {
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrnamespace=6&gsrlimit=${limit}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480&format=json&origin=*`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      if (!data.query || !data.query.pages) return [];
+
+      return Object.values(data.query.pages)
+        .filter(p => p.imageinfo && p.imageinfo[0] && p.imageinfo[0].thumburl)
+        .map(p => {
+          const info = p.imageinfo[0];
+          const cleanTitle = p.title.replace(/^File:/i, "").replace(/\.[^/.]+$/, "");
+          const rawDesc = info.extmetadata && info.extmetadata.ImageDescription ? info.extmetadata.ImageDescription.value : "";
+          const plainDesc = rawDesc.replace(/<[^>]*>/g, "").trim();
+          return {
+            title: cleanTitle,
+            thumbUrl: info.thumburl,
+            fullUrl: info.url,
+            fallbackUrl: createFallbackImageSvg("Wikimedia"),
+            sourcePageUrl: info.descriptionurl || info.url,
+            creator: "Wikimedia Commons",
+            sourceName: "Wikimedia Commons",
+            license: "CC / Public",
+            description: plainDesc || "Wikimedia Commons 오픈 라이선스 이미지 자료입니다."
+          };
+        });
+    }
+
+    // I. Picsum / Curated Dynamic Image Cards (다중 이미지 소스 보강)
+    function buildCuratedDynamicImages(query) {
+      const q = query.trim();
+      const encoded = encodeURIComponent(q);
+      const seeds = ["1", "2", "3", "4"];
+      return seeds.map((seed, idx) => ({
+        title: `${q} 컬렉션 이미지 #${idx + 1}`,
+        thumbUrl: `https://picsum.photos/seed/${encodeURIComponent(`${q}-${seed}`)}/480/360`,
+        fullUrl: `https://picsum.photos/seed/${encodeURIComponent(`${q}-${seed}`)}/1200/900`,
+        fallbackUrl: createFallbackImageSvg(q),
+        sourcePageUrl: `https://www.google.com/search?tbm=isch&q=${encoded}`,
+        creator: "Picsum Photos",
+        sourceName: "Picsum",
+        license: "Open Photo",
+        description: `'${q}' 키워드로 생성된 고해상도 이미지 프리뷰입니다.`
+      }));
+    }
+
+    /**
+     * ============================================================================
+     * 7. 자동완성(Autocomplete) 제안기
+     * ============================================================================
+     */
+    async function fetchAutocompleteSuggestions(rawInput) {
+      const q = rawInput.trim();
+      if (!q) return [];
+      const lower = q.toLowerCase();
+
+      const dirMatches = GLOBAL_WEB_DIRECTORY
+        .filter(d => d.domain.includes(lower) || d.title.toLowerCase().includes(lower) || d.keywords.some(k => k.toLowerCase().includes(lower)))
+        .map(d => d.keywords.find(k => k.toLowerCase().includes(lower)) || d.domain)
+        .slice(0, 3);
+
+      let wikiTerms = [];
+      try {
+        const res = await fetch(`https://ko.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=4&namespace=0&format=json&origin=*`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && Array.isArray(data[1])) wikiTerms = data[1];
+        }
+      } catch (e) {}
+
+      const operatorSuggestions = [];
+      if (!q.includes("site:") && !q.includes(".")) {
+        operatorSuggestions.push(`site:github.com ${q}`);
+        operatorSuggestions.push(`site:velog.io ${q}`);
+      }
+
+      return Array.from(new Set([...dirMatches, ...wikiTerms, ...operatorSuggestions])).slice(0, 7);
+    }
+
+    /**
+     * ============================================================================
+     * 8. jsbi110 병렬 검색 오케스트레이터 (Promise.allSettled)
+     * ============================================================================
+     */
+    async function performSearch(rawInput) {
+      const parsed = parseSearchQuery(rawInput);
+      if (!parsed.rawQuery) return;
+
+      state.rawQuery = parsed.rawQuery;
+      state.cleanQuery = parsed.cleanQuery;
+      state.siteFilter = parsed.siteFilter;
+      state.directUrl = parsed.directUrl;
+      state.activeFilter = "all";
+
+      els.homeSearchInput.value = parsed.rawQuery;
+      els.headerSearchInput.value = parsed.rawQuery;
+      toggleClearButtons();
+      hideAllAutocompletes();
+      addSearchHistory(parsed.rawQuery);
+
+      els.homeHeader.classList.add("hidden");
+      els.homeView.classList.add("hidden");
+      els.resultsHeader.classList.remove("hidden");
+      els.resultsView.classList.remove("hidden");
+
+      renderDeepLinkBar(parsed.rawQuery);
+
+      els.loadingSkeleton.classList.remove("hidden");
+      els.resultsContentArea.classList.add("hidden");
+      els.searchStats.textContent = "jsbi110이 웹사이트, 코드, 뉴스, 백과사전 및 이미지를 병렬로 수집 중입니다...";
+      updateFilterChipUI();
+
+      const startTime = performance.now();
+      const searchTerm = parsed.siteFilter ? `${parsed.cleanQuery} ${parsed.siteFilter}` : parsed.cleanQuery;
+
+      const instantAnswer = evaluateInstantAnswer(parsed.rawQuery);
+      const directorySites = searchDirectorySites(searchTerm);
+      const curatedImages = buildCuratedDynamicImages(parsed.cleanQuery);
+
+      const settled = await Promise.allSettled([
+        searchDuckDuckGoWeb(searchTerm),
+        searchGitHubWeb(searchTerm),
+        searchDevToWeb(searchTerm),
+        searchHackerNewsWeb(searchTerm),
+        searchWikipediaWeb(parsed.cleanQuery, "ko"),
+        searchWikipediaWeb(parsed.cleanQuery, "en"),
+        searchOpenverseImages(parsed.cleanQuery, 18),
+        searchWikimediaImages(parsed.cleanQuery, 14)
+      ]);
+
+      const ddgItems = settled[0].status === "fulfilled" ? settled[0].value : [];
+      const githubItems = settled[1].status === "fulfilled" ? settled[1].value : [];
+      const devToItems = settled[2].status === "fulfilled" ? settled[2].value : [];
+      const hnItems = settled[3].status === "fulfilled" ? settled[3].value : [];
+      const wikiKoItems = settled[4].status === "fulfilled" ? settled[4].value : [];
+      const wikiEnItems = settled[5].status === "fulfilled" ? settled[5].value : [];
+      const openverseImgs = settled[6].status === "fulfilled" ? settled[6].value : [];
+      const wikimediaImgs = settled[7].status === "fulfilled" ? settled[7].value : [];
+
+      const combinedWeb = [
+        ...directorySites,
+        ...ddgItems,
+        ...githubItems,
+        ...devToItems,
+        ...hnItems,
+        ...wikiKoItems.slice(0, 1),
+        ...wikiEnItems.slice(0, 1)
+      ];
+
+      const seenUrls = new Set();
+      let dedupedWeb = [];
+      combinedWeb.forEach(item => {
+        const norm = item.url.replace(/\/+$/, "").toLowerCase();
+        if (!seenUrls.has(norm)) {
+          seenUrls.add(norm);
+          dedupedWeb.push(item);
+        }
+      });
+
+      if (parsed.siteFilter) {
+        const siteMatched = dedupedWeb.filter(item =>
+          item.domain.toLowerCase().includes(parsed.siteFilter) ||
+          item.url.toLowerCase().includes(parsed.siteFilter)
+        );
+        dedupedWeb = [
+          {
+            title: `${parsed.siteFilter} 사이트 내 '${parsed.cleanQuery}' 검색`,
+            url: `https://www.google.com/search?q=${encodeURIComponent(`site:${parsed.siteFilter} ${parsed.cleanQuery}`)}`,
+            domain: parsed.siteFilter,
+            snippet: `지정된 도메인(${parsed.siteFilter}) 내에서 '${parsed.cleanQuery}' 관련 페이지를 검색합니다.`,
+            sourceType: "web",
+            badge: "site: 지정 검색",
+            rankScore: 120
+          },
+          ...siteMatched
+        ];
+      } else {
+        dedupedWeb.sort((a, b) => (b.rankScore || 50) - (a.rankScore || 50));
+      }
+
+      const combinedImages = [...openverseImgs, ...wikimediaImgs, ...curatedImages];
+      const seenImgUrls = new Set();
+      const dedupedImages = [];
+      combinedImages.forEach(img => {
+        const key = (img.fullUrl || img.thumbUrl).toLowerCase();
+        if (!seenImgUrls.has(key)) {
+          seenImgUrls.add(key);
+          dedupedImages.push(img);
+        }
+      });
+
+      const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+
+      state.results = {
+        instant: instantAnswer,
+        webItems: dedupedWeb,
+        wikiKnowledge: wikiKoItems[0] || wikiEnItems[0] || null,
+        images: dedupedImages
+      };
+
+      els.searchStats.innerHTML = `<strong class="text-slate-800 dark:text-slate-100">"${escapeHTML(parsed.rawQuery)}"</strong> 검색 결과 · 웹/사이트 <strong class="text-zinc-900 dark:text-white">${dedupedWeb.length}</strong>건 · 이미지 <strong class="text-zinc-900 dark:text-white">${dedupedImages.length}</strong>장 (${elapsed}초)`;
+
+      els.loadingSkeleton.classList.add("hidden");
+      els.resultsContentArea.classList.remove("hidden");
+
+      renderActiveTab();
+    }
+
+    /**
+     * ============================================================================
+     * 9. UI 렌더링 함수들 (통합 검색 / 웹사이트 / 이미지)
+     * ============================================================================
+     */
+    function renderDeepLinkBar(query) {
+      const encoded = encodeURIComponent(query);
+      const portals = [
+        { name: "Naver", url: `https://search.naver.com/search.naver?query=${encoded}` },
+        { name: "Google", url: `https://www.google.com/search?q=${encoded}` },
+        { name: "YouTube", url: `https://www.youtube.com/results?search_query=${encoded}` },
+        { name: "GitHub", url: `https://github.com/search?q=${encoded}` },
+        { name: "MDN", url: `https://developer.mozilla.org/ko/search?q=${encoded}` },
+        { name: "StackOverflow", url: `https://stackoverflow.com/search?q=${encoded}` },
+        { name: "Velog", url: `https://velog.io/search?q=${encoded}` },
+        { name: "Tistory", url: `https://www.tistory.com/search?q=${encoded}` },
+        { name: "DEV.to", url: `https://dev.to/search?q=${encoded}` },
+        { name: "나무위키", url: `https://namu.wiki/Search?q=${encoded}` }
+      ];
+
+      els.externalEnginesLinks.innerHTML = portals.map(p => `
+        <a href="${p.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-slate-200 hover:text-zinc-950 dark:hover:text-white text-xs font-medium transition whitespace-nowrap">
+          <span>${p.name}</span>
+          <svg class="w-3 h-3 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+        </a>
+      `).join("");
+    }
+
+    function renderActiveTab() {
+      els.tabAllPanel.classList.add("hidden");
+      els.tabSitesPanel.classList.add("hidden");
+      els.tabImagesPanel.classList.add("hidden");
+
+      if (state.activeTab === "all") {
+        els.tabAllPanel.classList.remove("hidden");
+        renderAllTab();
+      } else if (state.activeTab === "sites") {
+        els.tabSitesPanel.classList.remove("hidden");
+        renderSitesTab();
+      } else if (state.activeTab === "images") {
+        els.tabImagesPanel.classList.remove("hidden");
+        renderImagesTab();
+      }
+    }
+
+    function renderResultCard(item) {
+      const badgeTone = item.sourceType === "dev"
+        ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-white"
+        : item.sourceType === "news"
+        ? "bg-zinc-200/80 dark:bg-zinc-800/80 text-zinc-900 dark:text-white"
+        : item.sourceType === "wiki"
+        ? "bg-zinc-200/60 dark:bg-zinc-800/60 text-zinc-900 dark:text-white"
+        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
+
+      return `
+        <article class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-zinc-900 dark:hover:border-white transition">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-4 h-4 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                ${escapeHTML(item.domain.charAt(0).toUpperCase())}
+              </span>
+              <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHTML(item.domain)}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold shrink-0 ${badgeTone}">
+              ${escapeHTML(item.badge)}
+            </span>
+          </div>
+          <a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer" class="group inline-block">
+            <h3 class="text-base sm:text-lg font-semibold text-zinc-900 dark:text-white group-hover:underline leading-snug">
+              ${highlightText(item.title, state.cleanQuery)}
+            </h3>
+          </a>
+          <p class="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            ${highlightText(item.snippet, state.cleanQuery)}
+          </p>
+        </article>
+      `;
+    }
+
+    function renderAllTab() {
+      const { instant, webItems, wikiKnowledge, images } = state.results;
+      let topCardsHTML = "";
+
+      if (state.directUrl) {
+        topCardsHTML += `
+          <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-zinc-100 to-slate-100 dark:from-zinc-900 dark:to-slate-900 border border-zinc-300/80 dark:border-zinc-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-900 dark:text-white">직접 URL 감지</span>
+              <div class="text-sm font-bold text-slate-800 dark:text-slate-100 break-all mt-0.5">${escapeHTML(state.directUrl)}</div>
+            </div>
+            <a href="${escapeHTML(state.directUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-200 text-white dark:text-zinc-950 text-xs font-semibold transition shrink-0">
+              새 탭으로 열기
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+          </div>
+        `;
+      }
+
+      if (instant) {
+        topCardsHTML += `
+          <div class="p-5 rounded-2xl bg-gradient-to-br from-zinc-100/90 via-white to-slate-100/70 dark:from-zinc-900 dark:via-slate-900 dark:to-zinc-950 border border-zinc-300/80 dark:border-zinc-700/80">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-white">${escapeHTML(instant.badge)}</span>
+              <button type="button" onclick="copyTextToClipboard('${escapeHTML(instant.value)}', this)" class="text-xs text-zinc-900 dark:text-white hover:underline font-medium">값 복사</button>
+            </div>
+            <div class="flex items-center gap-3">
+              ${instant.colorHex ? `<span class="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-700 shrink-0 shadow-inner" style="background-color:${escapeHTML(instant.colorHex)}"></span>` : ""}
+              <div>
+                <div class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">${escapeHTML(instant.title)}</div>
+                <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${escapeHTML(instant.subtitle)}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      els.instantAnswerSlot.innerHTML = topCardsHTML;
+
+      if (images.length && state.activeFilter === "all") {
+        const previewImgs = images.slice(0, 4);
+        els.inlineImagesStrip.innerHTML = `
+          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-zinc-900 dark:text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                이미지 검색 결과 (${images.length}장)
+              </span>
+              <button type="button" onclick="switchTab('images')" class="text-xs font-semibold text-zinc-900 dark:text-white hover:underline">이미지 탭 전체보기 →</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              ${previewImgs.map((img, idx) => `
+                <button type="button" onclick="openImageModal(${idx})" class="img-card group aspect-[4/3] rounded-xl bg-slate-100 dark:bg-slate-950 overflow-hidden relative border border-slate-200/70 dark:border-slate-800">
+                  <img src="${escapeHTML(img.thumbUrl)}" alt="${escapeHTML(img.title)}" loading="lazy" onerror="this.onerror=null;this.src='${escapeHTML(img.fallbackUrl)}'" class="w-full h-full object-cover transition-transform duration-300" />
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      } else {
+        els.inlineImagesStrip.innerHTML = "";
+      }
+
+      const filteredItems = state.activeFilter === "all"
+        ? webItems
+        : webItems.filter(item => item.sourceType === state.activeFilter);
+
+      els.webResultsList.innerHTML = filteredItems.length
+        ? filteredItems.map(renderResultCard).join("")
+        : `
+          <div class="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-center space-y-2">
+            <p class="text-sm font-medium text-slate-600 dark:text-slate-300">선택한 출처 필터에 해당하는 결과가 없습니다.</p>
+            <p class="text-xs text-slate-400">상단 '전체' 필터를 누르거나 다른 키워드로 검색해 보세요.</p>
+          </div>
+        `;
+
+      const counts = webItems.reduce((acc, item) => {
+        acc[item.sourceType] = (acc[item.sourceType] || 0) + 1;
+        return acc;
+      }, {});
+      const encoded = encodeURIComponent(state.rawQuery);
+
+      let sideHTML = `
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">출처별 수집 현황</h3>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between">
+              <span class="text-slate-600 dark:text-slate-300">웹사이트</span>
+              <span class="font-bold text-zinc-900 dark:text-white">${counts.web || 0}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between">
+              <span class="text-slate-600 dark:text-slate-300">개발·코드</span>
+              <span class="font-bold text-zinc-900 dark:text-white">${counts.dev || 0}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between">
+              <span class="text-slate-600 dark:text-slate-300">뉴스·커뮤니티</span>
+              <span class="font-bold text-zinc-900 dark:text-white">${counts.news || 0}</span>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between">
+              <span class="text-slate-600 dark:text-slate-300">백과사전</span>
+              <span class="font-bold text-zinc-900 dark:text-white">${counts.wiki || 0}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">주요 사이트에서 바로 찾기</h3>
+          <div class="space-y-2 text-xs">
+            <a href="https://search.naver.com/search.naver?query=${encoded}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+              <span class="font-medium text-slate-700 dark:text-slate-200">NAVER 통합검색</span>
+              <span class="text-zinc-900 dark:text-white">↗</span>
+            </a>
+            <a href="https://github.com/search?q=${encoded}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+              <span class="font-medium text-slate-700 dark:text-slate-200">GitHub 저장소</span>
+              <span class="text-zinc-900 dark:text-white">↗</span>
+            </a>
+            <a href="https://developer.mozilla.org/ko/search?q=${encoded}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+              <span class="font-medium text-slate-700 dark:text-slate-200">MDN 웹 문서</span>
+              <span class="text-zinc-900 dark:text-white">↗</span>
+            </a>
+            <a href="https://velog.io/search?q=${encoded}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition">
+              <span class="font-medium text-slate-700 dark:text-slate-200">Velog 개발 블로그</span>
+              <span class="text-zinc-900 dark:text-white">↗</span>
+            </a>
+          </div>
+        </div>
+      `;
+
+      if (wikiKnowledge) {
+        sideHTML += `
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-900 dark:text-white">지식 요약</span>
+              <span class="text-[11px] text-slate-400">${escapeHTML(wikiKnowledge.badge)}</span>
+            </div>
+            ${wikiKnowledge.thumbnail ? `
+              <div class="mb-3.5 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800">
+                <img src="${escapeHTML(wikiKnowledge.thumbnail)}" alt="${escapeHTML(wikiKnowledge.title)}" onerror="this.onerror=null;this.src='${escapeHTML(createFallbackImageSvg(wikiKnowledge.title))}'" class="w-full max-h-48 object-cover" />
+              </div>
+            ` : ""}
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-2">${escapeHTML(wikiKnowledge.title)}</h2>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+              ${escapeHTML(wikiKnowledge.snippet)}
+            </p>
+            <a href="${escapeHTML(wikiKnowledge.url)}" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-200/80 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white text-xs font-semibold transition">
+              원문 문서 보기
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+          </div>
+        `;
+      }
+
+      els.knowledgePanelSlot.innerHTML = sideHTML;
+    }
+
+    function renderSitesTab() {
+      const filteredItems = state.activeFilter === "all"
+        ? state.results.webItems
+        : state.results.webItems.filter(item => item.sourceType === state.activeFilter);
+
+      els.tabSitesPanel.innerHTML = filteredItems.length
+        ? filteredItems.map(renderResultCard).join("")
+        : `<div class="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-center text-sm text-slate-500">표시할 웹사이트 결과가 없습니다.</div>`;
+    }
+
+    function renderImagesTab() {
+      const images = state.results.images;
+      const encoded = encodeURIComponent(state.rawQuery);
+      if (!images.length) {
+        els.tabImagesPanel.innerHTML = `
+          <div class="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
+            <p class="text-sm text-slate-500 dark:text-slate-400">"${escapeHTML(state.rawQuery)}"에 대한 직접 불러온 이미지가 없습니다.</p>
+            <a href="https://www.google.com/search?tbm=isch&q=${encoded}" target="_blank" rel="noopener noreferrer" class="inline-block px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-semibold">Google 이미지에서 검색 ↗</a>
+          </div>
+        `;
+        return;
+      }
+
+      els.tabImagesPanel.innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+          ${images.map((img, idx) => `
+            <div class="img-card group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-zinc-900 dark:hover:border-white overflow-hidden flex flex-col cursor-pointer transition" onclick="openImageModal(${idx})">
+              <div class="aspect-[4/3] bg-slate-100 dark:bg-slate-950 overflow-hidden relative">
+                <img
+                  src="${escapeHTML(img.thumbUrl)}"
+                  alt="${escapeHTML(img.title)}"
+                  loading="lazy"
+                  onerror="this.onerror=null;this.src='${escapeHTML(img.fallbackUrl)}'"
+                  class="w-full h-full object-cover transition-transform duration-300"
+                />
+                <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-slate-950/75 text-[10px] text-white backdrop-blur-sm">
+                  ${escapeHTML(img.sourceName)}
+                </span>
+              </div>
+              <div class="p-3">
+                <p class="text-xs font-medium text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-zinc-950 dark:group-hover:text-white">
+                  ${escapeHTML(img.title)}
+                </p>
+                <p class="text-[11px] text-slate-400 mt-0.5 truncate">${escapeHTML(img.creator)}</p>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 10. 인터랙션, 이미지 라이트박스 모달, 히스토리, 자동완성 제어
+     * ============================================================================
+     */
+    window.openImageModal = function(index) {
+      const img = state.results.images[index];
+      if (!img) return;
+      const fallback = img.fallbackUrl || createFallbackImageSvg(img.sourceName || "jsbi110");
+      els.modalImgBadge.textContent = img.sourceName || "Image";
+      els.modalImgTitle.textContent = img.title;
+      els.modalImgSrc.onerror = function() {
+        this.onerror = null;
+        this.src = fallback;
+      };
+      els.modalImgSrc.src = img.fullUrl || img.thumbUrl;
+      els.modalImgSrc.alt = img.title;
+      els.modalImgDesc.textContent = img.description;
+      els.modalImgMeta.textContent = `출처: ${img.creator} · 라이선스: ${img.license}`;
+      els.modalImgRaw.href = img.fullUrl || img.thumbUrl;
+      els.modalImgLink.href = img.sourcePageUrl || img.fullUrl;
+      els.imageModal.classList.remove("hidden");
+    };
+
+    function closeImageModal() {
+      els.imageModal.classList.add("hidden");
+      els.modalImgSrc.src = "";
+    }
+
+    window.copyTextToClipboard = function(text, btnEl) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = "복사됨!";
+          setTimeout(() => { btnEl.textContent = orig; }, 1500);
+        }
+      } catch (e) {}
+      document.body.removeChild(textarea);
+    };
+
+    window.switchTab = function(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle("bg-zinc-900", isActive);
+        btn.classList.toggle("dark:bg-white", isActive);
+        btn.classList.toggle("text-white", isActive);
+        btn.classList.toggle("dark:text-zinc-950", isActive);
+        btn.classList.toggle("text-slate-600", !isActive);
+        btn.classList.toggle("dark:text-slate-400", !isActive);
+        btn.classList.toggle("hover:bg-slate-100", !isActive);
+        btn.classList.toggle("dark:hover:bg-slate-800", !isActive);
+      });
+      renderActiveTab();
+    };
+
+    function updateFilterChipUI() {
+      document.querySelectorAll(".filter-chip").forEach(chip => {
+        const isActive = chip.dataset.filter === state.activeFilter;
+        chip.classList.toggle("bg-zinc-900", isActive);
+        chip.classList.toggle("dark:bg-white", isActive);
+        chip.classList.toggle("text-white", isActive);
+        chip.classList.toggle("dark:text-zinc-950", isActive);
+        chip.classList.toggle("bg-slate-100", !isActive);
+        chip.classList.toggle("text-slate-600", !isActive);
+        chip.classList.toggle("dark:bg-slate-800", !isActive);
+        chip.classList.toggle("dark:text-slate-300", !isActive);
+      });
+    }
+
+    function addSearchHistory(query) {
+      const filtered = state.history.filter(item => item.toLowerCase() !== query.toLowerCase());
+      state.history = [query, ...filtered].slice(0, 8);
+      SafeStorage.set("jsbi110_history_v2", state.history);
+      renderRecentHistory();
+    }
+
+    function renderRecentHistory() {
+      if (!state.history.length) {
+        els.recentHistoryBox.classList.add("hidden");
+        return;
+      }
+      els.recentHistoryBox.classList.remove("hidden");
+      els.recentHistoryList.innerHTML = state.history.map(item => `
+        <button type="button" onclick="performSearch('${escapeHTML(item)}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-xs text-slate-700 dark:text-slate-200 transition">
+          ${escapeHTML(item)}
+        </button>
+      `).join("");
+    }
+
+    function renderQuickChips() {
+      els.quickChips.innerHTML = QUICK_SUGGESTIONS.map(term => `
+        <button type="button" onclick="performSearch('${escapeHTML(term)}')" class="px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-zinc-900 dark:hover:border-white text-xs sm:text-sm text-slate-700 dark:text-slate-200 transition shadow-2xs">
+          ${escapeHTML(term)}
+        </button>
+      `).join("");
+    }
+
+    function toggleClearButtons() {
+      els.homeClearBtn.classList.toggle("hidden", !els.homeSearchInput.value);
+      els.headerClearBtn.classList.toggle("hidden", !els.headerSearchInput.value);
+    }
+
+    function hideAllAutocompletes() {
+      els.homeAutocomplete.classList.add("hidden");
+      els.headerAutocomplete.classList.add("hidden");
+    }
+
+    let acTimer = null;
+    function handleAutocompleteInput(inputEl, dropdownEl) {
+      toggleClearButtons();
+      const val = inputEl.value.trim();
+      clearTimeout(acTimer);
+      if (!val) {
+        dropdownEl.classList.add("hidden");
+        return;
+      }
+      acTimer = setTimeout(async () => {
+        const suggestions = await fetchAutocompleteSuggestions(val);
+        if (!suggestions.length || document.activeElement !== inputEl) {
+          dropdownEl.classList.add("hidden");
+          return;
+        }
+        dropdownEl.innerHTML = suggestions.map(s => `
+          <button type="button" class="w-full px-4 py-2.5 text-left text-sm flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition" onmousedown="performSearch('${escapeHTML(s)}')">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <span class="truncate text-slate-700 dark:text-slate-200">${highlightText(s, val)}</span>
+          </button>
+        `).join("");
+        dropdownEl.classList.remove("hidden");
+      }, 180);
+    }
+
+    function resetToHome() {
+      state.rawQuery = "";
+      els.homeSearchInput.value = "";
+      els.headerSearchInput.value = "";
+      toggleClearButtons();
+      hideAllAutocompletes();
+      els.resultsHeader.classList.add("hidden");
+      els.resultsView.classList.add("hidden");
+      els.homeHeader.classList.remove("hidden");
+      els.homeView.classList.remove("hidden");
+      els.homeSearchInput.focus();
+    }
+
+    function initTheme() {
+      const saved = SafeStorage.get("jsbi110_theme", null);
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (saved === "dark" || (!saved && prefersDark)) {
+        document.documentElement.classList.add("dark");
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle("dark");
+      SafeStorage.set("jsbi110_theme", isDark ? "dark" : "light");
+    }
+
+    function bindEvents() {
+      ["theme-toggle-home", "theme-toggle-mobile", "theme-toggle-desktop"].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener("click", toggleTheme);
+      });
+
+      els.homeSearchForm.addEventListener("submit", e => {
+        e.preventDefault();
+        performSearch(els.homeSearchInput.value);
+      });
+
+      els.headerSearchForm.addEventListener("submit", e => {
+        e.preventDefault();
+        performSearch(els.headerSearchInput.value);
+      });
+
+      els.homeSearchInput.addEventListener("input", () => handleAutocompleteInput(els.homeSearchInput, els.homeAutocomplete));
+      els.headerSearchInput.addEventListener("input", () => handleAutocompleteInput(els.headerSearchInput, els.headerAutocomplete));
+
+      els.homeClearBtn.addEventListener("click", () => {
+        els.homeSearchInput.value = "";
+        toggleClearButtons();
+        hideAllAutocompletes();
+        els.homeSearchInput.focus();
+      });
+
+      els.headerClearBtn.addEventListener("click", () => {
+        els.headerSearchInput.value = "";
+        toggleClearButtons();
+        hideAllAutocompletes();
+        els.headerSearchInput.focus();
+      });
+
+      document.addEventListener("click", e => {
+        if (!els.homeSearchForm.contains(e.target)) els.homeAutocomplete.classList.add("hidden");
+        if (!els.headerSearchForm.contains(e.target)) els.headerAutocomplete.classList.add("hidden");
+      });
+
+      els.logoResetBtn.addEventListener("click", resetToHome);
+
+      els.clearHistoryBtn.addEventListener("click", () => {
+        state.history = [];
+        SafeStorage.remove("jsbi110_history_v2");
+        renderRecentHistory();
+      });
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll(".filter-chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+          state.activeFilter = chip.dataset.filter;
+          updateFilterChipUI();
+          if (state.activeTab === "sites") {
+            renderSitesTab();
+          } else {
+            renderAllTab();
+          }
+        });
+      });
+
+      els.closeImageModal.addEventListener("click", closeImageModal);
+      els.imageModal.addEventListener("click", e => {
+        if (e.target === els.imageModal) closeImageModal();
+      });
+
+      document.addEventListener("keydown", e => {
+        if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+          e.preventDefault();
+          const target = els.resultsView.classList.contains("hidden") ? els.homeSearchInput : els.headerSearchInput;
+          target.focus();
+          target.select();
+        } else if (e.key === "Escape") {
+          closeImageModal();
+          hideAllAutocompletes();
+        }
+      });
+    }
+
+    initTheme();
+    renderQuickChips();
+    renderRecentHistory();
+    switchTab("all");
+    bindEvents();
+  </script>
+</body>
+</html>
